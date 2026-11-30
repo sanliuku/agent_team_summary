@@ -1,0 +1,7 @@
+# 统一换行：仓库内存 LF，避免 Windows autocrlf 把 .sh / .py 检出成 CRLF
+* text=auto eol=lf
+
+# 少数必须保持原样的二进制/资源
+*.png binary
+*.onnx binary
+*.bin binary

@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent-Team 角色拓扑图 · 8 个项目</title>
+<style>
+  :root{
+    --ink:#16212e; --muted:#64717f; --line:#cfd8e3; --bg:#f6f8fb;
+    --card:#ffffff; --accent:#2f6fb5; --soft:#eef3f9;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1560px;margin:0 auto;padding:28px 22px 80px}
+  header h1{font-size:26px;margin:0 0 8px;letter-spacing:.3px}
+  header p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.75}
+  .nav{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px}
+  .nav a{
+    font-size:12.5px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;
+    background:#fff;color:var(--ink);text-decoration:none;transition:.15s;
+  }
+  .nav a:hover{border-color:var(--accent);color:var(--accent)}
+  .legend{
+    display:flex;flex-wrap:wrap;gap:18px;margin:16px 0 8px;padding:13px 16px;
+    background:#fff;border:1px solid var(--line);border-radius:12px;font-size:12.5px;color:var(--muted)
+  }
+  .legend b{color:var(--ink);font-weight:600}
+  .legend i{display:inline-block;width:26px;height:0;border-top:2px solid #5b6b7c;vertical-align:middle;margin-right:6px}
+  .legend i.dash{border-top:2px dashed #8d9aa8}
+  section.pj{margin-top:40px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px 20px 8px;box-shadow:0 1px 2px rgba(16,33,54,.04)}
+  .pj h2{margin:0 0 5px;font-size:19px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .badge{font-size:11.5px;font-weight:600;color:#fff;background:var(--accent);border-radius:999px;padding:3px 10px}
+  .pj .sub{margin:0 0 4px;color:var(--muted);font-size:13px;line-height:1.6}
+  .note{
+    margin:8px 0 6px;font-size:12.5px;color:#3d4b5c;background:var(--soft);
+    border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:10px 14px;line-height:1.8
+  }
+  .note code{font-size:11.5px;background:#fff;border:1px solid #dfe7f0;border-radius:4px;padding:0 4px}
+  .canvas{width:100%;overflow-x:auto}
+  svg{display:block;max-width:100%;height:auto}
+  .t-edge{font-size:10.5px;fill:#5a6877}
+  .t-io{font-size:13px;font-weight:700;fill:#16212e}
+  .t-iod{font-size:10px;fill:#64717f}
+  .t-group{font-size:11px;fill:#8a97a6;letter-spacing:.6px}
+  .t-wt{font-size:10px;fill:#66758a}
+  footer{margin-top:40px;color:var(--muted);font-size:12px;text-align:center;line-height:1.9}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+  .sprite{animation:bob 3.4s ease-in-out infinite}
+  @media (prefers-reduced-motion:reduce){.sprite{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>角色划分与定位拓扑图</h1>
+    <p>8 个 agent-team 项目的角色分工与输入输出流向。每个小人下方三行：<b>角色名</b> · 一句话作用 · 最简工具名。<br>
+       实线 = 主流程与交付物；虚线 = 反馈、驳回、汇总回传。像素小人由 SVG 手绘，离线可看。</p>
+  </header>
+
+  <nav class="nav" id="nav"></nav>
+
+  <div class="legend">
+    <span><b>读数方式</b></span>
+    <span><i></i>主流程（产物传给下游）</span>
+    <span><i class="dash"></i>反馈 / 驳回 / 回传</span>
+    <span><b>工具名</b>只保留最简标识，能看出用途即可（Editor / kanban / git / bash …）</span>
+  </div>
+
+  <div id="root"></div>
+
+  <footer>
+    数据来自 8 个项目实读源码与提示词 · 分析见 docs/00–04 · 提示词原文见 prompts-original/
+  </footer>
+</div>
+
+<script>
+/* ================= 像素小人 ================= */
+const SKIN="#f2c9a0", EYE="#2b3440", MOUTH="#c98a6b", U=4.6;
+
+function sprite(o){
+  const {hair="#3b2f2a", body="#2f6fb5", accent="#ffffff", hat="none", glasses=false} = o;
+  const S=[];
+  const P=(r,c,col)=>S.push(`<rect x="${(c*U+2).toFixed(1)}" y="${(r*U+2).toFixed(1)}" width="${U}" height="${U}" rx=".8" fill="${col}"/>`);
+  const rows=[
+    "....HHHH....",
+    "...HHHHHH...",
+    "..HHHHHHHH..",
+    "..HSSSSSSH..",
+    "..HSESSESH..",
+    "..HSSSSSSH..",
+    "...SSMMSS...",
+    "....SSSS....",
+    "..BBBBBBBB..",
+    ".BBBBBBBBBB.",
+    ".BBBAAAABBB.",
+    ".BBBBBBBBBB.",
+    "..BB....BB..",
+  ];
+  rows.forEach((row,r)=>[...row].forEach((ch,c)=>{
+    if(ch===".") return;
+    P(r,c, ch==="H"?hair : ch==="S"?SKIN : ch==="E"?EYE : ch==="M"?MOUTH : ch==="B"?body : accent);
+  }));
+  if(glasses){
+    S.push(`<rect x="${2*U+2}" y="${4*U+3.2}" width="${8*U-4}" height="1.4" fill="${EYE}" opacity=".5"/>`);
+  }
+  if(hat==="cap"){
+    S.push(`<rect x="${2*U+2}" y="${2*U-1.5}" width="${8*U}" height="3.2" rx="1" fill="${body}"/>`);
+    S.push(`<rect x="${6*U+2}" y="${2*U+1.2}" width="${4*U}" height="2.2" rx="1" fill="${body}" opacity=".8"/>`);
+  }
+  if(hat==="official"){
+    S.push(`<rect x="${1.3*U+2}" y="${1.3*U-3}" width="${9.4*U}" height="3" rx="1" fill="${hair}"/>`);
+    S.push(`<rect x="${0.5*U+2}" y="${1.3*U-0.6}" width="${11*U}" height="2.2" rx="1" fill="${hair}"/>`);
+    S.push(`<rect x="${5.4*U+2}" y="${1.3*U-7}" width="${1.6*U}" height="4.4" rx="1" fill="${accent==="#ffffff"?"#c9a227":accent}"/>`);
+  }
+  if(hat==="antenna"){
+    S.push(`<rect x="${5.7*U+2}" y="-7" width="1.6" height="9" fill="${body}"/>`);
+    S.push(`<circle cx="${6.5*U+2}" cy="-8" r="2.6" fill="${accent}"/>`);
+  }
+  return `<g class="sprite">${S.join("")}</g>`;
+}
+
+/* ================= 图元 ================= */
+const NS="http://www.w3.org/2000/svg";
+const CW=200, CH=174, SPRW=12*U, SPRH=13*U;
+
+const el=(tag,attrs,inner)=>{
+  const e=document.createElementNS(NS,tag);
+  for(const k in attrs) e.setAttribute(k,attrs[k]);
+  if(inner!=null) e.innerHTML=inner;
+  return e;
+};
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+function card(g,x,y,r){
+  const grp=el("g",{});
+  grp.appendChild(el("rect",{x,y,width:CW,height:CH,rx:14,fill:"#fff",stroke:"#dbe3ec","stroke-width":1.3}));
+  grp.appendChild(el("rect",{x:x+14,y:y-2.5,width:CW-28,height:5,rx:2.5,fill:r.color}));
+  const sp=el("g",{transform:`translate(${(x+(CW-SPRW)/2).toFixed(1)},${y+14})`});
+  sp.innerHTML=sprite({hair:r.hair||"#3b2f2a",body:r.color,accent:r.accent||"#ffffff",hat:r.hat||"none",glasses:!!r.glasses});
+  grp.appendChild(sp);
+  const fo=el("foreignObject",{x:x+9,y:y+86,width:CW-18,height:CH-92});
+  fo.innerHTML=`<div xmlns="http://www.w3.org/1999/xhtml" style="overflow:hidden">
+      <div style="font-size:13px;font-weight:700;color:#16212e;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.name)}</div>
+      <div style="font-size:11px;color:#41505f;line-height:1.5;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.act)}</div>
+      <div style="font-size:9.5px;color:#7a8796;font-family:ui-monospace,Menlo,Consolas,monospace;line-height:1.5;margin-top:5px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(r.tools||"")}</div>
+    </div>`;
+  grp.appendChild(fo);
+  return grp;
+}
+
+function ioNode(g,x,y,label,detail,kind="in"){
+  const w=176,h=84;
+  g.appendChild(el("rect",{x,y,width:w,height:h,rx:12,
+    fill:kind==="in"?"#ecf6f1":"#edf3fc",stroke:kind==="in"?"#9cc7b0":"#a6bcdf","stroke-width":1.4}));
+  g.appendChild(el("text",{x:x+w/2,y:y+34,"text-anchor":"middle",class:"t-io"},esc(label)));
+  g.appendChild(el("text",{x:x+w/2,y:y+55,"text-anchor":"middle",class:"t-iod"},esc(detail||"")));
+  return {x,y,w,h};
+}
+
+function edge(g,pts,o={}){
+  const {label="",dashed=false,color="#5b6b7c",lw=1.6,labelDy=-8,labelX=null} = o;
+  const d=pts.map((p,i)=>`${i?"L":"M"}${p[0]},${p[1]}`).join(" ");
+  g.appendChild(el("path",{d,fill:"none",stroke:color,"stroke-width":lw,
+    "stroke-dasharray":dashed?"6 5":"0","stroke-linecap":"round","stroke-linejoin":"round",
+    "marker-end":"url(#arw"+(dashed?"D":"")+")"}));
+  if(label){
+    const a=pts[0], b=pts[pts.length-1];
+    const mx=labelX!=null?labelX:(a[0]+b[0])/2, my=(a[1]+b[1])/2;
+    g.appendChild(el("text",{x:mx,y:my+labelDy,"text-anchor":"middle",class:"t-edge",
+      "paint-order":"stroke",stroke:"#fff","stroke-width":"4","stroke-linejoin":"round"},esc(label)));
+  }
+}
+/* 下方沉降式反馈箭头 */
+function feed(g,x1,x2,y,label){
+  const dy=42;
+  edge(g,[[x1,y],[x1,y+dy],[x2,y+dy],[x2,y+2]],{dashed:true,color:"#8d9aa8",label,labelDy:-8});
+}
+
+function makeSvg(w,h){
+  const svg=el("svg",{viewBox:`0 0 ${w} ${h}`,width:"100%"});
+  svg.innerHTML=`<defs>
+    <marker id="arw" markerWidth="9" markerHeight="9" refX="7" refY="3.1" orient="auto">
+      <path d="M0,0 L7,3.1 L0,6.2 z" fill="#5b6b7c"/></marker>
+    <marker id="arwD" markerWidth="9" markerHeight="9" refX="7" refY="3.1" orient="auto">
+      <path d="M0,0 L7,3.1 L0,6.2 z" fill="#8d9aa8"/></marker>
+  </defs>`;
+  return svg;
+}
+
+/* 横排布局：返回带坐标的角色数组 */
+function row(roles,{x0=200,gap=40,y=112}={}){
+  return roles.map((r,i)=>Object.assign(r,{x:x0+i*(CW+gap),y}));
+}
+
+/* ================= 项目 ================= */
+const P=[];
+
+/* 1 MetaGPT */
+P.push({
+  id:"metagpt", title:"MetaGPT", tag:"SOP 流水线",
+  sub:"5 个固定角色，靠共享消息池交接：角色只对上游产物有反应（watch 订阅），上游不交付，下游不会被唤醒",
+  note:"团队层不是 loop：<code>Environment</code> 广播 + 每个 Role 私有 <code>msg_buffer</code>；<code>_observe()</code> 只放行 <code>cause_by ∈ watch</code> 的消息。QA 的失败用例经 <code>cause_by</code> 路由回工程师。",
+  w:1760,h:470,
+  build(g){
+    const roles=row([
+      {name:"Alice · 产品经理",act:"写 PRD、做竞品分析",tools:"Editor · Search · Browser",color:"#e4572e",hat:"cap"},
+      {name:"Bob · 架构师",act:"定系统设计、API 与文件表",tools:"Editor · Terminal",color:"#2f6fb5",glasses:true},
+      {name:"Eve · 项目经理",act:"拆任务、排依赖顺序",tools:"Editor · WriteTasks",color:"#4a5568"},
+      {name:"Alex · 工程师",act:"按任务写代码、修 bug",tools:"Editor · Terminal · GitPR",color:"#2f9e6b",hat:"cap"},
+      {name:"Edward · QA",act:"写测试、跑测试、收集报错",tools:"WriteTest · RunCode · Debug",color:"#7b5ea7"},
+    ],{x0:250,gap:52,y:120});
+    ioNode(g,24,164,"一句话需求","UserRequirement","in");
+    roles.forEach(r=>g.appendChild(card(g,r.x,r.y,r)));
+    ioNode(g,1508,164,"代码仓库","docs/ + src/ + tests/","out");
+
+    edge(g,[[200,206],[roles[0].x,206]],{label:"需求"});
+    ["PRD","系统设计","任务列表","代码"].forEach((t,i)=>
+      edge(g,[[roles[i].x+CW,roles[i].y+70],[roles[i+1].x,roles[i+1].y+70]],{label:t}));
+    edge(g,[[roles[4].x+CW,206],[1508,206]],{label:"测试通过"});
+    feed(g,roles[4].x+CW/2,roles[3].x+CW/2,roles[3].y+CH,"失败用例 → 修 bug");
+  }
+});
+
+/* 2 edict */
+P.push({
+  id:"edict", title:"edict · 三省六部", tag:"权力分离",
+  sub:"12 个进程级隔离的 agent；拆的不是职能，是「提案权 / 否决权 / 执行权 / 监督权」",
+  note:"协作走 Redis Streams 事件总线（ACK + 重投），状态只认看板 <code>kanban_update.py</code>。六部只能回报尚书（<code>agents.json</code> 的 <code>allowAgents</code>），横向无法串联；中书⇄门下最多 3 轮，第 3 轮强制准奏。",
+  w:1380,h:1060,
+  build(g){
+    ioNode(g,24,40,"飞书消息","任意文本","in");
+    const taizi={name:"太子 · 消息分拣",act:"闲聊直接答；旨意才建 JJC 任务",tools:"kanban · subagent",color:"#b8860b",hat:"official",accent:"#f0d58c",x:560,y:22};
+    g.appendChild(card(g,taizi.x,taizi.y,taizi));
+    edge(g,[[200,82],[taizi.x,82]],{label:"收到的消息"});
+
+    const zs={name:"中书省 · 起草方案",act:"分析旨意、写 ≤500 字方案",tools:"kanban · subagent",color:"#2f6fb5",x:300,y:246};
+    const mx={name:"门下省 · 审议",act:"四维审核：可行性/完整/风险/资源",tools:"kanban · subagent",color:"#7b5ea7",glasses:true,x:800,y:246};
+    g.appendChild(card(g,zs.x,zs.y,zs)); g.appendChild(card(g,mx.x,mx.y,mx));
+    edge(g,[[taizi.x+100,taizi.y+CH],[zs.x+100,zs.y]],{label:"整理需求"});
+    edge(g,[[zs.x+CW,zs.y+62],[mx.x,mx.y+62]],{label:"提交审议"});
+    edge(g,[[mx.x,mx.y+108],[zs.x+CW,zs.y+108]],{label:"封驳（≤3 轮）",dashed:true,color:"#8d9aa8",labelDy:20});
+
+    const ss={name:"尚书省 · 派发调度",act:"按方案派六部、汇总结果",tools:"kanban · subagent ×6",color:"#2f9e6b",x:560,y:474};
+    g.appendChild(card(g,ss.x,ss.y,ss));
+    g.appendChild(el("path",{d:`M${zs.x+100},${zs.y+CH} L${zs.x+100},${ss.y}`,fill:"none",stroke:"#5b6b7c","stroke-width":1.6,"marker-end":"url(#arw)"}));
+    g.appendChild(el("text",{x:zs.x+108,y:(zs.y+CH+ss.y)/2+4,class:"t-edge","paint-order":"stroke",stroke:"#fff","stroke-width":"4"},"准奏后转执行"));
+
+    const busY=ss.y+CH+44;
+    g.appendChild(el("path",{d:`M${ss.x+CW/2},${ss.y+CH} L${ss.x+CW/2},${busY}`,fill:"none",stroke:"#5b6b7c","stroke-width":1.6}));
+    g.appendChild(el("path",{d:`M140,${busY} L1240,${busY}`,fill:"none",stroke:"#5b6b7c","stroke-width":1.6}));
+    g.appendChild(el("text",{x:ss.x+CW/2+12,y:busY-9,class:"t-edge"},'任务令（派发）'));
+
+    const six=[
+      ["兵部","功能开发、架构设计","#e4572e"],["工部","部署、运维、监控","#c9822c"],
+      ["户部","数据、报表、成本","#2f9e6b"],["礼部","文档、UI、对外沟通","#2f6fb5"],
+      ["刑部","审查、测试、合规","#7b5ea7"],["吏部","人事、Agent 管理","#4a5568"]
+    ];
+    const x0=40, gap=16, y=busY+40, centers=[];
+    six.forEach((s,i)=>{
+      const x=x0+i*(CW+gap), cx=x+CW/2;
+      centers.push(cx);
+      g.appendChild(el("path",{d:`M${cx},${busY} L${cx},${y}`,fill:"none",stroke:"#5b6b7c","stroke-width":1.4,"marker-end":"url(#arw)"}));
+      g.appendChild(card(g,x,y,{name:s[0],act:s[1],tools:"bash · file · kanban",color:s[2]}));
+    });
+
+    /* 汇总回传：六部底边 → 底部母线 → 左侧上行 → 尚书省左边缘 */
+    const backY=y+CH+34, upX=22, upY=ss.y+CH/2;
+    centers.forEach(cx=>g.appendChild(el("path",{d:`M${cx},${y+CH} L${cx},${backY}`,
+      fill:"none",stroke:"#8d9aa8","stroke-width":1.4,"stroke-dasharray":"6 5"})));
+    g.appendChild(el("path",{d:`M${centers[0]},${backY} L${centers[5]},${backY}`,
+      fill:"none",stroke:"#8d9aa8","stroke-width":1.4,"stroke-dasharray":"6 5"}));
+    g.appendChild(el("path",{d:`M${centers[0]},${backY} L${upX},${backY} L${upX},${upY} L${ss.x},${upY}`,
+      fill:"none",stroke:"#8d9aa8","stroke-width":1.4,"stroke-dasharray":"6 5","marker-end":"url(#arwD)"}));
+    g.appendChild(el("text",{x:centers[0]+8,y:backY-9,class:"t-edge"},'成果汇总（回传尚书省）'));
+
+    ioNode(g,1060,502,"交付物 + 看板","可回放的事件流","out");
+    edge(g,[[ss.x+CW,544],[1060,544]],{label:"交付"});
+  }
+});
+
+/* 3 deer-flow */
+P.push({
+  id:"deerflow", title:"deer-flow", tag:"上下文隔离",
+  sub:"1 个常驻 Lead + 按需生成的 subagent；拆的不是职能，是「这段工作要不要隔离上下文」",
+  note:"<code>SubagentConfig</code> 管四件事：<code>tools</code>（白名单）/ <code>disallowed_tools</code>（黑名单，默认禁 <code>task</code> 防套娃）/ <code>skills</code> / <code>max_turns</code>（换算成 LangGraph 的 recursion_limit）。",
+  w:1260,h:600,
+  build(g){
+    ioNode(g,24,206,"用户请求","含 BEGIN/END 边界标记","in");
+    const lead={name:"Lead Agent",act:"唯一常驻，持全部工具与上下文",tools:"bash · file · web · task · skill",color:"#2f6fb5",x:236,y:160};
+    g.appendChild(card(g,lead.x,lead.y,lead));
+    edge(g,[[200,248],[lead.x,248]],{label:"请求"});
+
+    const subs=[
+      {name:"general-purpose",act:"通用探查与执行（继承全部工具）",tools:"全部 − task / 反问 / 交付",color:"#2f9e6b",x:548,y:20},
+      {name:"bash",act:"只跑 shell，日志不污染主上下文",tools:"bash · read · write · replace",color:"#c9822c",x:548,y:194},
+      {name:"custom（config.yaml）",act:"自定义 prompt / 工具 / 轮次",tools:"按配置",color:"#7b5ea7",x:548,y:368},
+    ];
+    subs.forEach(s=>g.appendChild(card(g,s.x,s.y,s)));
+    [[186,"task"],[-8,"task"],[170,"task"]].forEach(([dy,t],i)=>{
+      const to=subs[i], y1=lead.y+44+i*54, y2=to.y+70;
+      g.appendChild(el("path",{d:`M${lead.x+CW},${y1} C${lead.x+CW+50},${y1} ${to.x-50},${y2} ${to.x},${y2}`,
+        fill:"none",stroke:"#5b6b7c","stroke-width":1.6,"marker-end":"url(#arw)"}));
+      g.appendChild(el("text",{x:lead.x+CW+12,y:(y1+y2)/2-4,class:"t-edge","paint-order":"stroke",stroke:"#fff","stroke-width":"4"},t+" 委派"));
+    });
+    ioNode(g,1040,206,"交付文件","/mnt/user-data/outputs","out");
+    subs.forEach(s=>edge(g,[[s.x+CW,s.y+70],[1040,248]],{dashed:true,color:"#8d9aa8"}));
+    g.appendChild(el("text",{x:1050,y:330,class:"t-edge","paint-order":"stroke",stroke:"#fff","stroke-width":"4"},"报告契约 + 证据引用"));
+  }
+});
+
+/* 4 ruflo */
+P.push({
+  id:"ruflo", title:"ruflo", tag:"能力市场 / Swarm",
+  sub:"135 个角色技能 + 1 个协调器；角色 = 能力标签 + 拓扑位置，不是人格",
+  note:"实读结论：<code>v3/src</code> 仅 23 个 TS 文件，协调器 479 行。所谓「共识」是 <code>approves &gt; votes.length / 2</code> 的过半投票，库里没有 PBFT / Raft / CRDT 实现。",
+  w:1280,h:660,
+  build(g){
+    ioNode(g,24,50,"任务描述","swarm_init","in");
+    const co={name:"SwarmCoordinator",act:"选拓扑、分任务、收集投票、汇总",tools:"swarm_init · task_orchestrate",color:"#2f6fb5",x:236,y:18};
+    g.appendChild(card(g,co.x,co.y,co));
+    edge(g,[[200,92],[co.x,92]],{label:"任务"});
+
+    const mem={name:"共享记忆",act:"coordination 命名空间",tools:"memory store · memory search",color:"#4a5568",x:1044,y:18};
+    g.appendChild(card(g,mem.x,mem.y,mem));
+    edge(g,[[co.x+CW,co.y+56],[mem.x,mem.y+56]],{label:"读写",dashed:true,color:"#8d9aa8"});
+
+    const roles=row([
+      {name:"planner",act:"拆目标为可执行计划",tools:"memory · Plan",color:"#2f9e6b"},
+      {name:"coder",act:"实现、重构、修 bug",tools:"Edit · Bash · git",color:"#e4572e",hat:"cap"},
+      {name:"reviewer",act:"质量与最佳实践审查",tools:"Read · Grep",color:"#7b5ea7",glasses:true},
+      {name:"tester",act:"写用例、跑测试、报缺陷",tools:"Bash · Test",color:"#c9822c"},
+      {name:"security-architect",act:"漏洞扫描、注入防御",tools:"Scan · Read",color:"#4a5568"},
+    ],{x0:60,gap:28,y:286});
+
+    const bus=co.y+CH+34;
+    g.appendChild(el("path",{d:`M${co.x+CW/2},${co.y+CH} L${co.x+CW/2},${bus} L${roles[4].x+CW/2},${bus}`,fill:"none",stroke:"#5b6b7c","stroke-width":1.6}));
+    g.appendChild(el("text",{x:co.x+CW/2+12,y:bus-9,class:"t-edge"},'agent_spawn（按能力标签选人）'));
+    roles.forEach(r=>g.appendChild(card(g,r.x,r.y,r)));
+    roles.forEach(r=>{
+      const cx=r.x+CW/2;
+      g.appendChild(el("path",{d:`M${cx},${bus} L${cx},${r.y}`,fill:"none",stroke:"#5b6b7c","stroke-width":1.4,"marker-end":"url(#arw)"}));
+    });
+    const backY=roles[0].y+CH+46, prX=536, prCx=prX+88;
+    roles.forEach(r=>{
+      const cx=r.x+CW/2;
+      g.appendChild(el("path",{d:`M${cx},${r.y+CH} L${cx},${backY}`,fill:"none",stroke:"#8d9aa8","stroke-width":1.4,"stroke-dasharray":"6 5"}));
+    });
+    g.appendChild(el("path",{d:`M${roles[0].x+CW/2},${backY} L${roles[4].x+CW/2},${backY}`,
+      fill:"none",stroke:"#8d9aa8","stroke-width":1.4,"stroke-dasharray":"6 5"}));
+    g.appendChild(el("path",{d:`M${prCx},${backY} L${prCx},${backY+26}`,fill:"none",
+      stroke:"#8d9aa8","stroke-width":1.4,"stroke-dasharray":"6 5","marker-end":"url(#arwD)"}));
+    g.appendChild(el("text",{x:roles[0].x+CW/2+10,y:backY-9,class:"t-edge"},'结果回传（并发，顺序不保证）'));
+    ioNode(g,prX,backY+26,"PR / 代码","git_create_pull","out");
+  }
+});
+
+/* 5 agency-agents */
+P.push({
+  id:"agency", title:"agency-agents", tag:"角色资产库",
+  sub:"277 个角色 / 18 分部；角色只有人格与规范，不声明任何工具权限——权限全交给宿主",
+  note:"没有运行时。它的「harness」在构建期：<code>lint-agents.sh</code> 强制 frontmatter 三字段；<code>convert.sh</code> 把同一份 markdown 渲染成 17 种宿主格式；CI 校验目录 / 清单 / 转换器三方一致。",
+  w:1300,h:620,
+  build(g){
+    ioNode(g,24,210,"宿主 CLI","Claude Code / Codex / Cursor","in");
+    const grid=[
+      {name:"Code Reviewer",act:"按 严重/建议/疑问 分级评审",tools:"（不声明工具）",color:"#7b5ea7",glasses:true},
+      {name:"Backend Architect",act:"系统与 API 架构",tools:"（不声明工具）",color:"#2f6fb5"},
+      {name:"Frontend Developer",act:"组件与交互实现",tools:"（不声明工具）",color:"#2f9e6b",hat:"cap"},
+      {name:"DevOps Automator",act:"流水线与部署",tools:"（不声明工具）",color:"#c9822c"},
+      {name:"API Tester",act:"接口契约与回归",tools:"（不声明工具）",color:"#e4572e"},
+      {name:"Security Engineer",act:"威胁建模与加固",tools:"（不声明工具）",color:"#4a5568",hat:"official",accent:"#2b3440"},
+    ];
+    const x0=250,y0=60,gx=CW+30,gy=CH+52;
+    grid.forEach((r,i)=>{
+      r.x=x0+(i%3)*gx; r.y=y0+Math.floor(i/3)*gy;
+      g.appendChild(card(g,r.x,r.y,r));
+    });
+    g.appendChild(el("text",{x:x0,y:y0-18,class:"t-group"},'engineering / testing 分部（88 个代码相关角色，此处取 6 个）'));
+
+    const conv={name:"convert.sh",act:"按 tools.json 渲染 17 种宿主格式",tools:"lint-agents · check-divisions",color:"#2f6fb5",x:1040,y:250};
+    g.appendChild(card(g,conv.x,conv.y,conv));
+    ioNode(g,1040,470,"17 种宿主格式",".claude/agents/*.md · *.toml","out");
+
+    edge(g,[[200,252],[x0-26,252]]);
+    g.appendChild(el("path",{d:`M${x0-26},252 L${x0-26},${grid[0].y+87} L${x0},${grid[0].y+87}`,fill:"none",stroke:"#5b6b7c","stroke-width":1.6,"marker-end":"url(#arw)"}));
+    g.appendChild(el("path",{d:`M${x0-26},252 L${x0-26},${grid[3].y+87} L${x0},${grid[3].y+87}`,fill:"none",stroke:"#5b6b7c","stroke-width":1.6,"marker-end":"url(#arw)"}));
+    g.appendChild(el("text",{x:24,y:330,class:"t-edge"},'安装 = 复制 .md 进目标目录，无运行时'));
+    g.appendChild(el("path",{d:`M${grid[2].x+CW},${grid[2].y+70} C${grid[2].x+CW+60},${grid[2].y+70} ${conv.x-60},${conv.y+70} ${conv.x},${conv.y+70}`,
+      fill:"none",stroke:"#5b6b7c","stroke-width":1.6,"marker-end":"url(#arw)"}));
+    g.appendChild(el("text",{x:grid[2].x+CW+16,y:grid[2].y+52,class:"t-edge","paint-order":"stroke",stroke:"#fff","stroke-width":"4"},"全部 277 个 .md"));
+    edge(g,[[conv.x+CW/2,conv.y+CH],[1128,470]],{label:"写入目标目录"});
+  }
+});
+
+/* 6 paperclip */
+P.push({
+  id:"paperclip", title:"paperclip", tag:"公司制",
+  sub:"角色是组织图节点：reportsTo 定义汇报线，skills[] 挂载能力，permissions 定义权力",
+  note:"角色 prompt 只有 11–13 行，因为约束全在数据模型里：<code>reportsTo</code> / <code>permissions.canCreateAgents</code> / 每 agent 预算 / 心跳唤醒。agent 不是进程，是数据库里的一行。",
+  w:1300,h:660,
+  build(g){
+    ioNode(g,24,270,"工单 issue","或 heartbeat 唤醒","in");
+    const ceo={name:"CEO",act:"拆目标、派给 CTO、对董事汇报",tools:"issue · approval",color:"#b8860b",hat:"official",accent:"#f0d58c",x:250,y:40};
+    const cto={name:"CTO",act:"工程排期；唯一能「招人」",tools:"issue · approval · spawn",color:"#2f6fb5",glasses:true,x:250,y:290};
+    const coder={name:"senior-coder",act:"实现、提 PR",tools:"issue · comment · PR skill",color:"#2f9e6b",hat:"cap",x:640,y:180};
+    const qa={name:"QA",act:"验证、写验收证据",tools:"issue · qa-acceptance",color:"#7b5ea7",x:640,y:430};
+    [ceo,cto,coder,qa].forEach(r=>g.appendChild(card(g,r.x,r.y,r)));
+
+    edge(g,[[200,312],[cto.x,312]],{label:"派活"});
+    edge(g,[[ceo.x+100,ceo.y+CH],[cto.x+100,cto.y]],{label:"目标分解"});
+    edge(g,[[cto.x+CW,cto.y+56],[coder.x,coder.y+56]],{label:"工程任务"});
+    edge(g,[[cto.x+CW,cto.y+120],[qa.x,qa.y+56]],{label:"验收任务"});
+    edge(g,[[coder.x+56,coder.y+CH],[coder.x+56,qa.y]],{label:"PR 待验",labelX:coder.x+56});
+    edge(g,[[coder.x+150,qa.y],[coder.x+150,coder.y+CH+2]],
+      {label:"缺陷打回",dashed:true,color:"#8d9aa8",labelX:coder.x+150,labelDy:-6});
+
+    ioNode(g,1060,300,"PR + 审批","approvals → 合并","out");
+    edge(g,[[qa.x+CW,qa.y+72],[1060,342]],{label:"验收通过"});
+    g.appendChild(el("text",{x:1100,y:230,class:"t-edge"},'组织数据库 = 唯一状态源'));
+  }
+});
+
+/* 7 swarm-forge */
+P.push({
+  id:"swarmforge", title:"swarm-forge", tag:"兵团制",
+  sub:"six-pack：六个角色，各自一个 git worktree + tmux pane；交接物只有一个 commit",
+  note:"<code>constitution.prompt</code> 全文只有 2 行，只写「去读 articles/ 和 roles/」。真正的协议在 CLI：<code>swarm_handoff.sh</code> 校验草稿并填 commit sha，<code>merge_and_process.sh</code> 负责合入，冲突由接收方自己解。",
+  w:1900,h:500,
+  build(g){
+    ioNode(g,24,120,"任务卡","operator 在看板创建","in");
+    const roles=row([
+      {name:"specifier",act:"写规格与验收标准",tools:"git · handoff",color:"#2f6fb5"},
+      {name:"coder",act:"实现 + 单测",tools:"git · handoff · CRAP",color:"#2f9e6b",hat:"cap"},
+      {name:"refactorer",act:"清理结构、去重复",tools:"git · handoff · DRY",color:"#c9822c"},
+      {name:"architect",act:"调整模块边界",tools:"git · handoff",color:"#7b5ea7",glasses:true},
+      {name:"hardening",act:"补测试、提变异分",tools:"git · handoff · mutate",color:"#e4572e"},
+      {name:"QA",act:"验收、出质量报告",tools:"git · handoff · speclj",color:"#4a5568"},
+    ],{x0:220,gap:44,y:104});
+    roles.forEach(r=>g.appendChild(card(g,r.x,r.y,r)));
+    edge(g,[[200,162],[roles[0].x,162]]);
+    for(let i=0;i<5;i++)
+      edge(g,[[roles[i].x+CW,roles[i].y+70],[roles[i+1].x,roles[i+1].y+70]],{label:"handoff"});
+    ioNode(g,1700,120,"合并后的 main","commit 历史即审计","out");
+    edge(g,[[roles[5].x+CW,162],[1700,162]],{label:"合入"});
+
+    roles.forEach(r=>{
+      const y=r.y+CH+18;
+      g.appendChild(el("rect",{x:r.x+10,y,width:CW-20,height:52,rx:8,fill:"#f4f7fa",stroke:"#dbe3ec","stroke-width":1,"stroke-dasharray":"4 4"}));
+      g.appendChild(el("text",{x:r.x+CW/2,y:y+21,"text-anchor":"middle",class:"t-wt"},".worktrees/"+r.name));
+      g.appendChild(el("text",{x:r.x+CW/2,y:y+38,"text-anchor":"middle",class:"t-wt"},"tmux pane · 物理隔离"));
+      g.appendChild(el("path",{d:`M${r.x+CW/2},${r.y+CH} L${r.x+CW/2},${y}`,fill:"none",stroke:"#c3ccd8","stroke-width":1.2,"stroke-dasharray":"3 3"}));
+    });
+    g.appendChild(el("text",{x:220,y:roles[0].y+CH+96,class:"t-group"},
+      '宪法三篇：workflow（worktree 纪律 / commit 署名）· engineering（CRAP / 变异 / DRY，必须串行）· handoffs（只许 git_handoff）'));
+  }
+});
+
+/* 8 software-dev-team-skill */
+P.push({
+  id:"devteam", title:"software-dev-team-skill", tag:"主理人调度",
+  sub:"1 主 + 4 子；4 种工作流路由，靠输出模板与 IS_PASS 门禁保证质量",
+  note:"<code>IS_PASS: YES/NO</code> 是硬门禁（NO 最多重审 2 轮）；澄清上限「最多 2 轮、每次 ≤3 问」。三条返工回路：QA→工程师、架构师→产品经理、工程师→架构师。",
+  w:1700,h:540,
+  build(g){
+    ioNode(g,24,140,"用户需求","主理人先判路由","in");
+    const qi={name:"齐活林 · 主理人",act:"判路由、派活、中转、汇总",tools:"Agent（唯一派活权）",color:"#b8860b",hat:"official",accent:"#f0d58c",x:220,y:110};
+    g.appendChild(card(g,qi.x,qi.y,qi));
+    edge(g,[[200,182],[qi.x,182]],{label:"需求"});
+
+    const roles=row([
+      {name:"许清楚 · 产品经理",act:"需求 → PRD（简单/完整两档）",tools:"Write · Read",color:"#2f6fb5"},
+      {name:"高见远 · 架构师",act:"系统设计 + 任务分解",tools:"Write · Read",color:"#7b5ea7",glasses:true},
+      {name:"寇豆码 · 工程师",act:"写代码 + 一致性审查",tools:"Write · Edit · Bash",color:"#2f9e6b",hat:"cap"},
+      {name:"严过关 · QA",act:"测试验证、出验收报告",tools:"Bash · Read",color:"#e4572e"},
+    ],{x0:470,gap:40,y:110});
+    roles.forEach(r=>g.appendChild(card(g,r.x,r.y,r)));
+    edge(g,[[qi.x+CW,qi.y+70],[roles[0].x,roles[0].y+70]],{label:"派活"});
+    ["PRD","设计","代码"].forEach((t,i)=>
+      edge(g,[[roles[i].x+CW,roles[i].y+70],[roles[i+1].x,roles[i+1].y+70]],{label:t}));
+
+    ioNode(g,1500,140,"代码 + 测试报告","交付","out");
+    edge(g,[[roles[3].x+CW,182],[1500,182]],{label:"验收"});
+    feed(g,roles[3].x+CW/2,roles[2].x+CW/2,roles[2].y+CH,"源码 bug 回传");
+    feed(g,roles[1].x+CW/2,roles[0].x+CW/2,roles[0].y+CH,"PRD 歧义回传");
+    g.appendChild(el("text",{x:24,y:96,class:"t-group"},
+      '4 种路由：快速（≤10 源文件）/ BugFix / 标准 SOP / 部分工作流　·　门禁 IS_PASS: YES/NO'));
+  }
+});
+
+/* ================= 渲染 ================= */
+const root=document.getElementById("root");
+const nav=document.getElementById("nav");
+P.forEach(p=>{
+  const a=document.createElement("a");
+  a.href="#"+p.id; a.textContent=p.title; nav.appendChild(a);
+
+  const sec=document.createElement("section");
+  sec.className="pj"; sec.id=p.id;
+  sec.innerHTML=`<h2>${esc(p.title)}<span class="badge">${esc(p.tag)}</span></h2><p class="sub">${esc(p.sub)}</p>`;
+
+  const cv=document.createElement("div"); cv.className="canvas";
+  const svg=makeSvg(p.w,p.h);
+  const g=el("g",{});
+  svg.appendChild(g);
+  p.build(g);
+  cv.appendChild(svg);
+  sec.appendChild(cv);
+
+  const note=document.createElement("div");
+  note.className="note"; note.innerHTML=p.note;
+  sec.appendChild(note);
+  root.appendChild(sec);
+});
+
+/* ?only=edict 只留一个项目：便于单独分发或截图复核 */
+const only=new URLSearchParams(location.search).get("only");
+if(only) [...root.children].forEach(s=>{ if(s.id!==only) s.remove(); });
+</script>
+</body>
+</html>
